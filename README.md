@@ -76,7 +76,7 @@ No Monte Carlo paths are required. The scenario ensemble comes from a determinis
 | Distance from manifold | Anomaly / regime-change warning |
 | **Orange Score** | Standardized 0–100 summary |
 
-## Orange Score Specification v1
+## Orange Score Specification v0.1
 
 The v1 score is deliberately transparent. Four directional/risk components are combined into a raw health score:
 
@@ -195,7 +195,7 @@ The score specification has its own version independent of the Python package ve
 The current version is:
 
 ```text
-Orange Score Specification 1.0.0
+Orange Score Specification 0.1
 ```
 
 ## Validation philosophy
