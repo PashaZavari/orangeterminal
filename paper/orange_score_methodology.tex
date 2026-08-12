@@ -1,0 +1,1193 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\definecolor{deepblue}{RGB}{28,55,92}
+\definecolor{softgray}{RGB}{245,247,250}
+\definecolor{teal}{RGB}{17,132,116}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=deepblue,
+  citecolor=deepblue,
+  urlcolor=deepblue,
+  pdftitle={Arithmetic-Sieve Random Differential Regime Models},
+  pdfauthor={P. Zavari}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Zeta--M\"obius RDE Regime Probability Engine}
+\rhead{P. Zavari}
+\cfoot{\thepage}
+\setlength{\headheight}{14pt}
+\onehalfspacing
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Pp}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\MAD}{\operatorname{MAD}}
+\newcommand{\softmax}{\operatorname{softmax}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\ZM}{\mathrm{ZM}}
+
+\title{\textbf{Arithmetic-Sieve Random Differential Regime Models}\\[0.4em]
+\large The Zeta--M\"obius RDE Regime Probability Engine}
+\author{P. Zavari}
+\date{August 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper develops a current-conditioned regime probability engine that combines a causal Zeta--M\"obius arithmetic-sieve transform with polynomially forced Random Differential Equations (RDEs). The construction begins from Euler's product for the Riemann zeta function and the reciprocal Dirichlet expansion in the M\"obius function. The resulting finite transform is used as a signed structural-memory state for financial time series. That state is embedded with log price and log volatility in a three-coordinate RDE system whose deterministic forecast trajectories are obtained from the closed Wiener-forcing expectation formula of the structured-forcing RDE framework. We derive the Wiener resolvent kernels, prove an exact endpoint-conditioning identity, establish the weighted ridge calibration used by the engine, construct model-evidence scenario weights and regime-cluster probabilities, formalize downside and volatility outputs, and derive a robust historical-manifold anomaly statistic. We also prove that a fixed set of continuous trajectories yields continuous scenario-band envelopes, separating legitimate regime jumps from interval-selection artifacts, and present a hybrid jump-RDE extension in which vertical state discontinuities correspond to explicit regime transitions. The resulting framework reports regime classification, scenario likelihoods, expected returns, downside quantiles, volatility paths, Zeta--M\"obius transitions, trajectory disagreement, and distance from the historical market manifold. The scenario probabilities are model-evidence weights over deterministic specifications; they are not claimed to be risk-neutral probabilities or empirically calibrated posterior probabilities without additional validation.
+\end{abstract}
+
+\noindent\textbf{Keywords:} random differential equations; M\"obius function; Riemann zeta function; structured stochastic forcing; regime detection; scenario probabilities; market manifold; volatility; risk management.
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+Financial regime models face two distinct problems. The first is \emph{state construction}: what quantities should represent the current organization of the market? The second is \emph{state evolution}: once a state has been defined, how should it be projected forward without replacing all nonlinear structure by either a linear time-series model or Monte Carlo noise?
+
+The framework developed here addresses these two problems with different mathematical objects. The Zeta--M\"obius transform supplies a causal arithmetic-sieve state. It is deterministic, signed, sparse over lags, and derived from the reciprocal of the Riemann zeta function. The RDE supplies the dynamics. Rather than injecting randomness through an infinitesimal stochastic integral, the RDE treats a stochastic path as an external forcing signal and solves an ordinary differential equation pathwise. This allows polynomial transformations of Wiener paths to be handled by ordinary resolvent calculus while retaining explicit expectation formulas \cite{riposo-zavari-rde,soong,arnold}.
+
+The practical engine uses the joint state
+\begin{equation}
+  X_t = \bigl(L_t,\, Z_t,\, V_t\bigr)^\top,
+  \label{eq:jointstate}
+\end{equation}
+where $L_t=\log P_t$ is log adjusted price, $Z_t$ is a causal Zeta--M\"obius state computed from returns, and $V_t$ is log volatility. Each coordinate is robustly standardized and fitted by a current-ending polynomial-forcing RDE. A grid of calibration windows, ridge penalties, and recency weights produces a deterministic ensemble of current-conditioned trajectories. The ensemble is converted into model-evidence weights, clustered into regimes, and summarized into the quantities shown in the dashboard.
+
+The central mathematical contributions assembled in this paper are:
+\begin{enumerate}[leftmargin=1.5em]
+  \item a precise causal Zeta--M\"obius operator and its boundedness and truncation properties;
+  \item the closed Wiener-forcing RDE expectation and resolvent kernels;
+  \item an exact current-endpoint conditioning theorem that forces every projected trajectory through today's observed state without changing the fitted forcing law;
+  \item a weighted ridge formulation for fitting the effective polynomial forcing coefficients;
+  \item deterministic model-evidence weights and regime probabilities;
+  \item coherent pathwise uncertainty tubes for volatility and Zeta--M\"obius trajectories;
+  \item a robust historical-manifold metric for anomaly and regime-change detection; and
+  \item a jump-RDE extension that makes regime shifts explicit rather than allowing plotting artifacts to masquerade as structural jumps.
+\end{enumerate}
+
+The construction should be interpreted as a state-estimation and scenario engine, not as an arbitrage-free asset-pricing theory. In particular, when the engine plots $\exp(\E[L_t])$, that is a geometric central path; in general $\exp(\E[L_t])\neq \E[\exp(L_t)]$ by Jensen's inequality. A complete conditional expectation of price would also require the conditional variance and higher distributional information of log price.
+
+\section{Number-theoretic source: the Zeta--M\"obius sieve}
+
+\subsection{Euler product and reciprocal expansion}
+
+For $\operatorname{Re}(s)>1$, the Riemann zeta function is
+\begin{equation}
+  \zeta(s)=\sum_{n=1}^{\infty}n^{-s}.
+  \label{eq:zeta-series}
+\end{equation}
+Euler's product expresses the same analytic object through prime factorization:
+\begin{equation}
+  \zeta(s)=\prod_{p\in\mathcal P}\frac{1}{1-p^{-s}},
+  \label{eq:euler-product}
+\end{equation}
+where $\mathcal P$ is the set of primes. Taking the reciprocal gives
+\begin{equation}
+  \frac{1}{\zeta(s)}=\prod_{p\in\mathcal P}(1-p^{-s}).
+  \label{eq:reciprocal-product}
+\end{equation}
+Expanding the product selects each prime either zero or one time. Terms containing a repeated prime factor are absent. This produces the M\"obius function
+\begin{equation}
+\mu(n)=
+\begin{cases}
+1, & n=1,\\
+(-1)^k, & n=p_1\cdots p_k \text{ with distinct primes }p_j,\\
+0, & p^2\mid n \text{ for some prime }p.
+\end{cases}
+\label{eq:mobius-definition}
+\end{equation}
+Thus
+\begin{equation}
+  \frac{1}{\zeta(s)}=\sum_{n=1}^{\infty}\frac{\mu(n)}{n^s},
+  \qquad \operatorname{Re}(s)>1.
+  \label{eq:mobius-dirichlet}
+\end{equation}
+This is standard analytic number theory \cite{apostol,davenport}. The financial construction does not claim that market observations obey a number-theoretic generative law. Instead, it imports the sign/zero pattern of \eqref{eq:mobius-dirichlet} as a deterministic cancellation kernel.
+
+\subsection{Finite causal transform}
+
+Let $X_t$ be a discrete signal observed at integer time $t$. Examples include returns, volume, spread, order-flow imbalance, realized variance, funding rate, or implied-volatility skew.
+
+\begin{definition}[Causal Zeta--M\"obius transform]
+For truncation depth $N\in\N$ and exponent $s>0$, define
+\begin{equation}
+  Z_t^{(N,s)}[X]
+  =\sum_{n=1}^{N}\frac{\mu(n)}{n^s}X_{t-n}.
+  \label{eq:raw-zm}
+\end{equation}
+A scale-normalized version is
+\begin{equation}
+  \widetilde Z_t^{(N,s)}[X]
+  =\sum_{n=1}^{N}\widetilde w_n^{(N,s)}X_{t-n},
+  \qquad
+  \widetilde w_n^{(N,s)}
+  =\frac{\mu(n)n^{-s}}{\sum_{k=1}^{N}|\mu(k)|k^{-s}}.
+  \label{eq:normalized-zm}
+\end{equation}
+\end{definition}
+
+The production regime engine described later uses the raw finite kernel in \eqref{eq:raw-zm}; the normalized form is useful when comparing several values of $N$ or $s$ on a common scale. The previous market-microstructure formulation used normalized kernels as a multi-scale feature stack \cite{zavari-zm}.
+
+\begin{theorem}[Basic properties of the finite arithmetic sieve]
+For any $N\ge1$ and $s>0$:
+\begin{enumerate}[label=(\roman*),leftmargin=1.5em]
+  \item $Z_t^{(N,s)}$ is causal and linear in $X$.
+  \item Lags divisible by the square of a prime have exactly zero coefficient.
+  \item For the normalized transform,
+  \begin{equation}
+     |\widetilde Z_t^{(N,s)}[X]|
+     \le \max_{1\le n\le N}|X_{t-n}|.
+     \label{eq:zm-bound}
+  \end{equation}
+  \item If $s>1$ and $|X_t|\le M$ for all $t$, then the infinite raw transform converges absolutely and the truncation error satisfies
+  \begin{equation}
+    \left|
+      \sum_{n>N}\frac{\mu(n)}{n^s}X_{t-n}
+    \right|
+    \le M\sum_{n>N}n^{-s}
+    \le \frac{M N^{1-s}}{s-1}.
+    \label{eq:tail-bound}
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Linearity and causality follow immediately from \eqref{eq:raw-zm}; all terms use times strictly before $t$. Property (ii) follows from $\mu(n)=0$ whenever $p^2\mid n$. For (iii), the triangle inequality and $\ell^1$ normalization give
+\[
+|\widetilde Z_t|
+\le \sum_{n=1}^N|\widetilde w_n|\,|X_{t-n}|
+\le \max_n|X_{t-n}|\sum_{n=1}^N|\widetilde w_n|
+=\max_n|X_{t-n}|.
+\]
+For (iv), use $|\mu(n)|\le1$ and the integral test:
+$\sum_{n>N}n^{-s}\le\int_N^\infty x^{-s}\dd x=N^{1-s}/(s-1)$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{zmrde_paper_assets/mobius_kernel.png}
+\caption{The raw arithmetic-sieve kernel $\mu(n)n^{-s}$ for $N=100$ and $s=1.5$. Square-containing lags vanish; square-free lags alternate sign according to the parity of the number of distinct prime factors.}
+\label{fig:mobius-kernel}
+\end{figure}
+
+\subsection{Residual energy and structural interpretation}
+
+For a multi-scale collection $\mathcal N\times\mathcal S$ and channels $X^{(j)}$, define
+\begin{equation}
+  \Phi_t=
+  \left(
+  Z_t^{(N,s)}[X^{(j)}]
+  \right)_{N\in\mathcal N,\,s\in\mathcal S,\,j=1,\ldots,d}.
+  \label{eq:feature-stack}
+\end{equation}
+A local arithmetic residual energy can be defined by
+\begin{equation}
+  E_t=\sum_{j,N,s}\omega_{j,N,s}\,
+  \operatorname{MA}_{h(N)}
+  \left(\left[Z_t^{(N,s)}[X^{(j)}]\right]^2\right),
+  \qquad \omega_{j,N,s}\ge0.
+  \label{eq:zm-energy}
+\end{equation}
+The interpretation is cancellation rather than literal randomness. Ordinary locally incoherent activity may cancel under the signed sieve, while a systematic lag organization may survive. A large $|Z_t|$ indicates that the recent history does not cancel under the chosen arithmetic lag pattern; a value near zero indicates stronger cancellation. The sign itself is an orientation of the signed lag balance and is not universally bullish or bearish.
+
+\section{Random differential equations with structured forcing}
+
+\subsection{Pathwise RDE formulation}
+
+Consider the generalized Ornstein--Uhlenbeck RDE
+\begin{equation}
+  \dot x(t)+A\bigl(x(t)-\mu\bigr)=F(LZ(t)),
+  \qquad x(0)=x_0,
+  \label{eq:rde-vector}
+\end{equation}
+where $A\in\R^{d\times d}$ is stable, $L$ maps the external process $Z$ into correlated forcing coordinates, and $F$ is polynomial or analytic. Unlike an It\^o SDE, \eqref{eq:rde-vector} contains the random path inside an ordinary time derivative; for each fixed realization of $Z$, it is an ODE \cite{riposo-zavari-rde}.
+
+\begin{proposition}[Mild representation]
+Assume $A$ is constant and the forcing $G(t)=F(LZ(t))$ is locally integrable. Then any solution of \eqref{eq:rde-vector} satisfies
+\begin{equation}
+ x(t)=\mu+e^{-At}(x_0-\mu)
+ +\int_0^t e^{-A(t-u)}G(u)\dd u.
+ \label{eq:mild}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Set $y(t)=x(t)-\mu$. Then $\dot y+Ay=G(t)$. Multiply by $e^{At}$ to obtain
+$\frac{\dd}{\dd t}(e^{At}y(t))=e^{At}G(t)$. Integrating from $0$ to $t$ and multiplying by $e^{-At}$ yields \eqref{eq:mild}.
+\end{proof}
+
+If $A=P\Lambda P^{-1}$ is diagonalizable, the change of coordinates $\widetilde x=P^{-1}x$ reduces the linear resolvent to $\Lambda=\diag(\lambda_1,\ldots,\lambda_d)$. The current engine works coordinatewise in such decoupled scalar modes.
+
+\section{Polynomial Wiener forcing and the Section 5.2 expectation}
+
+\subsection{Coordinate representation}
+
+Assume $A=\diag(\lambda_1,\ldots,\lambda_d)$ with $\lambda_i>0$, $Z(t)=W(t)$ is standard Brownian motion, and
+\begin{equation}
+  F(y)=\sum_{k=0}^{p}a_k y^{\odot k}.
+  \label{eq:poly-force}
+\end{equation}
+Let
+\begin{equation}
+  Y_i(t)=(LW(t))_i,
+  \qquad
+  \sigma_i^2=\sum_m L_{im}^2.
+  \label{eq:sigmai}
+\end{equation}
+Then
+\begin{equation}
+ x_i(t)=\mu_i+e^{-\lambda_i t}(x_{0,i}-\mu_i)
+ +\sum_{k=0}^{p}a_k
+ \int_0^t e^{-\lambda_i(t-u)}Y_i(u)^k\dd u.
+ \label{eq:coordinate-rde}
+\end{equation}
+Since $Y_i(u)\sim N(0,u\sigma_i^2)$,
+\begin{equation}
+  \E[Y_i(u)^{2q+1}]=0,
+  \qquad
+  \E[Y_i(u)^{2q}]
+  =\frac{(2q)!}{2^q q!}\sigma_i^{2q}u^q.
+  \label{eq:wiener-moments}
+\end{equation}
+
+\begin{theorem}[Wiener polynomial-forcing expectation]
+Define
+\begin{equation}
+  J_q(t;\lambda)
+  =\int_0^t e^{-\lambda(t-u)}u^q\dd u.
+  \label{eq:Jq-def}
+\end{equation}
+Whenever expectation and integration may be interchanged,
+\begin{equation}
+\boxed{
+  \E[x_i(t)]
+  =\mu_i+e^{-\lambda_i t}(x_{0,i}-\mu_i)
+  +\sum_{q=0}^{\lfloor p/2\rfloor}
+  a_{2q}\frac{(2q)!}{2^q q!}\sigma_i^{2q}
+  J_q(t;\lambda_i).
+}
+\label{eq:wiener-mean}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Take expectations in \eqref{eq:coordinate-rde}. By \eqref{eq:wiener-moments}, all odd powers vanish. For $k=2q$,
+\[
+\E\left[\int_0^t e^{-\lambda_i(t-u)}Y_i(u)^{2q}\dd u\right]
+=\frac{(2q)!}{2^q q!}\sigma_i^{2q}
+\int_0^t e^{-\lambda_i(t-u)}u^q\dd u.
+\]
+Substitution gives \eqref{eq:wiener-mean}.
+\end{proof}
+
+This is the Wiener-input expectation derived in Section 5.2 of the structured-forcing RDE paper \cite{riposo-zavari-rde}. The coefficient
+\begin{equation}
+  c_q=\frac{(2q)!}{2^q q!}=(2q-1)!!
+  \label{eq:moment-factor}
+\end{equation}
+is the even Gaussian moment factor.
+
+\subsection{Closed resolvent kernel}
+
+\begin{proposition}[Recurrence and closed form of $J_q$]
+For $q\in\N_0$ and $\lambda>0$,
+\begin{align}
+  J_0(t;\lambda)&=\frac{1-e^{-\lambda t}}{\lambda},
+  \label{eq:J0}\\
+  J_q(t;\lambda)&=\frac{t^q}{\lambda}-\frac{q}{\lambda}J_{q-1}(t;\lambda),
+  \qquad q\ge1,
+  \label{eq:J-recursion}
+\end{align}
+and therefore
+\begin{equation}
+\boxed{
+J_q(t;\lambda)
+=\sum_{\beta=0}^{q}
+\frac{(-1)^\beta q!}{(q-\beta)!\lambda^{\beta+1}}
+ t^{q-\beta}
++\frac{(-1)^{q+1}q!}{\lambda^{q+1}}e^{-\lambda t}.
+}
+\label{eq:J-closed}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+For $q=0$, integrate directly. For $q\ge1$, write
+$J_q=e^{-\lambda t}\int_0^t e^{\lambda u}u^q\dd u$ and integrate by parts with $u^q$ and $e^{\lambda u}/\lambda$. This yields \eqref{eq:J-recursion}. Repeated substitution terminates at $J_0$ and gives \eqref{eq:J-closed}.
+\end{proof}
+
+Two important special cases are
+\begin{align}
+  J_1(t;\lambda)
+  &=\frac{t}{\lambda}-\frac{1-e^{-\lambda t}}{\lambda^2},
+  \label{eq:J1}\\
+  J_2(t;\lambda)
+  &=\frac{t^2}{\lambda}-\frac{2t}{\lambda^2}
+  +\frac{2(1-e^{-\lambda t})}{\lambda^3}.
+  \label{eq:J2}
+\end{align}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{zmrde_paper_assets/J1_kernels.png}
+\caption{Quadratic kernel across decay rates.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{zmrde_paper_assets/Jq_orders.png}
+\caption{Kernel growth across polynomial orders.}
+\end{subfigure}
+\caption{Section 5.2 Wiener resolvent kernels. Larger $\lambda$ suppresses memory more rapidly; higher polynomial order creates stronger secular growth.}
+\label{fig:J-kernels}
+\end{figure}
+
+\begin{corollary}[Secular growth]
+For fixed $\lambda>0$,
+\begin{equation}
+  J_q(t;\lambda)
+  =\frac{t^q}{\lambda}
+  -\frac{q t^{q-1}}{\lambda^2}
+  +O(t^{q-2}),
+  \qquad t\to\infty,
+  \label{eq:J-asymptotic}
+\end{equation}
+with the obvious interpretation for $q=0,1$. In particular, nonzero quadratic Wiener forcing produces a mean contribution growing linearly in time, while quartic forcing produces a leading quadratic contribution.
+\end{corollary}
+
+\begin{proof}
+Read the polynomial terms directly from \eqref{eq:J-closed}; the final exponential term is $o(1)$.
+\end{proof}
+
+This is why the current production engine defaults to polynomial degree $p=2$. Quartic terms can be valid on controlled finite horizons, but the $J_2$ term can dominate extrapolation rapidly.
+
+\subsection{Effective coefficient identifiability}
+
+The first moment depends on $a_{2q}$ and $\sigma_i$ only through
+\begin{equation}
+  b_{i,2q}
+  :=a_{2q}\frac{(2q)!}{2^q q!}\sigma_i^{2q}.
+  \label{eq:effective-b}
+\end{equation}
+
+\begin{proposition}[First-moment non-identifiability]
+If only the mean trajectory \eqref{eq:wiener-mean} is observed, then $a_{2q}$ and $\sigma_i$ are not separately identified without additional restrictions; only $b_{i,2q}$ in \eqref{eq:effective-b} is identified.
+\end{proposition}
+
+\begin{proof}
+For any $c>0$, replacing $\sigma_i$ by $c\sigma_i$ and $a_{2q}$ by $a_{2q}c^{-2q}$ leaves $b_{i,2q}$ unchanged for every $q$, and therefore leaves the mean trajectory unchanged.
+\end{proof}
+
+The regime engine therefore fits effective coefficients $b_{i,2q}$ directly.
+
+\section{Exact current-endpoint conditioning}
+
+Historical-window fitting alone is not sufficient for a current forecast. A fitted trajectory may miss today's observed state. For a linear resolvent, there is an exact correction.
+
+\begin{theorem}[Endpoint-conditioned resolvent]
+Let $m(t)$ solve
+\begin{equation}
+  m'(t)+\lambda\bigl(m(t)-\mu\bigr)=g(t),
+  \qquad \lambda>0.
+  \label{eq:mean-ode}
+\end{equation}
+Fix a conditioning time $T$ and observed state $x_T$. For $t\ge T$, define
+\begin{equation}
+\boxed{
+  m^{(T)}(t)
+  =m(t)+e^{-\lambda(t-T)}\bigl[x_T-m(T)\bigr].
+}
+\label{eq:endpoint-conditioning}
+\end{equation}
+Then
+\begin{enumerate}[label=(\roman*),leftmargin=1.5em]
+  \item $m^{(T)}(T)=x_T$;
+  \item $m^{(T)}$ solves the same forced ODE \eqref{eq:mean-ode} for $t>T$;
+  \item it is the unique solution of \eqref{eq:mean-ode} on $[T,\infty)$ with initial condition $m^{(T)}(T)=x_T$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+At $t=T$, the correction equals $x_T-m(T)$, proving (i). Differentiate \eqref{eq:endpoint-conditioning}:
+\[
+(m^{(T)})'(t)=m'(t)-\lambda e^{-\lambda(t-T)}[x_T-m(T)].
+\]
+Hence
+\begin{align*}
+(m^{(T)})'(t)+\lambda(m^{(T)}(t)-\mu)
+&=m'(t)+\lambda(m(t)-\mu)\\
+&=g(t),
+\end{align*}
+which proves (ii). Uniqueness follows from the standard uniqueness theorem for the scalar linear ODE.
+\end{proof}
+
+\begin{corollary}[Current derivative]
+If
+\begin{equation}
+  g(t)=\sum_q b_{2q}t^q,
+\end{equation}
+then the right derivative of the conditioned path at $T$ is
+\begin{equation}
+  (m^{(T)})'(T^+)
+  =-\lambda(x_T-\mu)+\sum_q b_{2q}T^q.
+  \label{eq:conditioned-derivative}
+\end{equation}
+\end{corollary}
+
+The formula in \eqref{eq:endpoint-conditioning} is central to the dashboard. Every specification is fitted on a window that terminates today, and every projected state is forced through the same observed endpoint. This removes the earlier failure mode in which unrelated historical regimes were transplanted onto the current market state.
+
+\section{The three-coordinate market state}
+
+The engine models three market states:
+\begin{equation}
+  R_t=
+  \begin{bmatrix}
+  L_t\\Z_t\\V_t
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+  \log P_t\\
+  Z_t^{(N,s)}[r]\\
+  \log \widehat\sigma_t
+  \end{bmatrix},
+  \label{eq:raw-state}
+\end{equation}
+where $r_t=\log(P_t/P_{t-1})$ and $\widehat\sigma_t$ is an EWMA volatility estimate. The volatility state is stored in logarithmic units so positivity is automatic after inversion.
+
+For robust calibration, each coordinate is transformed to
+\begin{equation}
+  X_{t,i}=\frac{R_{t,i}-c_i}{s_i},
+  \label{eq:robust-scale}
+\end{equation}
+where $c_i$ is a robust center and $s_i>0$ a robust scale, typically based on the median and MAD over a recent normalization window.
+
+For the current degree-two engine, each coordinate is represented by
+\begin{equation}
+  m_i(t)=e^{-\lambda_i t}x_{0,i}
+  +(1-e^{-\lambda_i t})\mu_i
+  +b_{i,2}J_1(t;\lambda_i),
+  \label{eq:p2-state}
+\end{equation}
+followed by current-endpoint conditioning \eqref{eq:endpoint-conditioning}.
+
+The raw projected quantities are then
+\begin{align}
+  \widehat L_j(T+h)&=c_L+s_L m_{j,L}^{(T)}(T+h),\\
+  \widehat Z_j(T+h)&=c_Z+s_Z m_{j,Z}^{(T)}(T+h),\\
+  \widehat V_j(T+h)&=c_V+s_V m_{j,V}^{(T)}(T+h),
+\end{align}
+and
+\begin{align}
+  \widehat P_j(T+h)&=\exp\{\widehat L_j(T+h)\},
+  \label{eq:price-inversion}\\
+  \widehat\sigma_j^{\mathrm{ann}}(T+h)
+  &=\sqrt{D}\,\exp\{\widehat V_j(T+h)\},
+  \label{eq:vol-inversion}
+\end{align}
+where $D$ is the number of trading days per year.
+
+\begin{proposition}[Positivity]
+The projected price and volatility in \eqref{eq:price-inversion}--\eqref{eq:vol-inversion} are strictly positive whenever the latent paths are finite.
+\end{proposition}
+\begin{proof}
+The exponential map takes every finite real number to $(0,\infty)$.
+\end{proof}
+
+Modeling log price directly is important. It avoids mechanically adding a positive historical return center to every future day, a construction that can produce an upward forecast bias even for a severely declining asset.
+
+\section{Current-ending calibration}
+
+\subsection{Recency-weighted ridge fit}
+
+Fix a calibration window of $M$ observations ending at the present. Let $t_\ell=\ell/D$, $\ell=1,\ldots,M$, and $T=M/D$. For fixed $\lambda$, write the Section 5.2 mean in linear form
+\begin{equation}
+  y_\ell-e^{-\lambda t_\ell}x_0
+  =\beta_0(1-e^{-\lambda t_\ell})
+  +\sum_{q=1}^{Q}\beta_q J_q(t_\ell;\lambda)+\varepsilon_\ell,
+  \label{eq:ridge-design}
+\end{equation}
+with $\beta_0=\mu$ and $\beta_q=b_{2q}$. Recent observations receive larger weight
+\begin{equation}
+  w_\ell=\exp\left[-\delta\frac{T-t_\ell}{T}\right],
+  \qquad \delta\ge0.
+  \label{eq:recency-weight}
+\end{equation}
+Thus $w_M=1$ and the earliest observation has weight approximately $e^{-\delta}$.
+
+Let $X_\lambda$ denote the design matrix from \eqref{eq:ridge-design}, $W=\diag(w_1,\ldots,w_M)$, and $D_\rho$ a diagonal coefficient-penalty matrix.
+
+\begin{proposition}[Weighted ridge solution]
+For fixed $\lambda$, if $X_\lambda^\top W X_\lambda+\rho D_\rho$ is nonsingular, the unique minimizer of
+\begin{equation}
+  \|W^{1/2}(y-X_\lambda\beta)\|_2^2
+  +\rho\beta^\top D_\rho\beta
+  \label{eq:ridge-objective}
+\end{equation}
+ is
+\begin{equation}
+  \widehat\beta(\lambda)
+  =\left(X_\lambda^\top W X_\lambda+\rho D_\rho\right)^{-1}
+   X_\lambda^\top W y.
+  \label{eq:ridge-solution}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Differentiate \eqref{eq:ridge-objective} with respect to $\beta$, set the gradient equal to zero, and solve the normal equations.
+\end{proof}
+
+A positive grid of $\lambda$ values is searched and the value minimizing the penalized weighted error is selected. The complete ensemble varies window length, ridge strength, and recency decay. This is deterministic specification uncertainty, not Monte Carlo randomness.
+
+\subsection{Current-trend conditioning}
+
+Let $g_i$ denote a robust estimate of the current derivative of state coordinate $i$, for example a weighted combination of slopes over several recent windows. For a fitted specification $j$, let $d_{j,i}$ be the conditioned derivative in \eqref{eq:conditioned-derivative}. Define the scaled mismatch
+\begin{equation}
+  M_j=\frac{\sum_i\omega_i |d_{j,i}-g_i|/a_i}{\sum_i\omega_i},
+  \label{eq:trend-mismatch}
+\end{equation}
+where $a_i>0$ prevents division by a near-zero trend and $\omega_i$ emphasizes economically important states. In the current implementation, log price receives the largest weight.
+
+When the present log-price trend is sufficiently strong, candidate specifications may be required to satisfy
+\begin{equation}
+  \sgn\left(d_{j,L}\right)=\sgn(g_L),
+  \label{eq:initial-direction}
+\end{equation}
+and, under the strict continuation setting,
+\begin{equation}
+  \sgn\left(\widehat L_j(T+H)-L_T\right)=\sgn(g_L).
+  \label{eq:terminal-direction}
+\end{equation}
+These are explicit modeling constraints, not theorems that past trends must continue. They are used when the purpose is to prevent a strongly declining current asset from being represented primarily by unrelated historical bull-regime fits.
+
+\subsection{Historical transition envelope}
+
+For the non-price state coordinates $i\in\{Z,V\}$ and horizon $h$, define the empirical transition envelope
+\begin{equation}
+  E_i(h)=Q_\alpha\left(
+    |X_{t+h,i}-X_{t,i}|
+  \right),
+  \label{eq:transition-envelope}
+\end{equation}
+where $Q_\alpha$ is a high historical quantile. A candidate path has transition ratio
+\begin{equation}
+  R_{j,i}(h)=
+  \frac{|\widehat X_{j,i}(T+h)-X_{T,i}|}
+  {\max\{E_i(h),f_i\}},
+  \label{eq:transition-ratio}
+\end{equation}
+with floor $f_i>0$. Paths exceeding a hard multiplier are rejected. Remaining paths can receive a soft penalty
+\begin{equation}
+  \Pi_j=
+  \frac{\sum_h\omega_h\,
+    \frac{1}{2}\sum_{i\in\{Z,V\}}
+    [R_{j,i}(h)-c_\mathrm{soft}]_+^2}
+  {\sum_h\omega_h}.
+  \label{eq:transition-penalty}
+\end{equation}
+This constrains the Zeta--M\"obius and volatility trajectories by historically observed state-transition geometry rather than arbitrary clipping.
+
+\section{Model-evidence probabilities}
+
+Suppose $J$ stable current-conditioned specifications survive all checks. Let $S_j$ denote a composite score combining fit error, trend mismatch, and state-transition extrapolation. Robustly normalize the score by
+\begin{equation}
+  L_j=
+  \left[
+  \frac{S_j-\min_k S_k}{\MAD(S_1,\ldots,S_J)}
+  \right]_+.
+  \label{eq:evidence-loss}
+\end{equation}
+A weak regularization prior can mildly discourage extreme calibration choices:
+\begin{equation}
+  A_j=\epsilon_M\left|\log\frac{M_j}{\widetilde M}\right|
+  +\epsilon_\rho\left|\log\frac{\rho_j}{\widetilde\rho}\right|.
+  \label{eq:weak-prior}
+\end{equation}
+The model-evidence weight is
+\begin{equation}
+\boxed{
+  \pi_j=\frac{
+  \exp\left[-(\kappa L_j+A_j)/\tau\right]
+  }{
+  \sum_{k=1}^{J}\exp\left[-(\kappa L_k+A_k)/\tau\right]
+  }.
+}
+\label{eq:scenario-weight}
+\end{equation}
+
+\begin{proposition}[Scenario-weight simplex]
+The weights in \eqref{eq:scenario-weight} satisfy $\pi_j>0$ and $\sum_j\pi_j=1$.
+\end{proposition}
+\begin{proof}
+Exponentials are strictly positive and the denominator is the sum of all numerators.
+\end{proof}
+
+A concentration diagnostic is the effective number of specifications
+\begin{equation}
+  N_{\mathrm{eff}}=\frac{1}{\sum_{j=1}^J\pi_j^2}.
+  \label{eq:effective-count}
+\end{equation}
+It lies in $[1,J]$; equality at $J$ occurs under uniform weights and equality at $1$ in the limiting case of complete concentration on one model.
+
+\begin{remark}[Meaning of ``probability'']
+The $\pi_j$ are normalized evidence weights over a deterministic model grid. They become empirical predictive probabilities only after a separate calibration exercise demonstrates frequency calibration. They are not risk-neutral probabilities.
+\end{remark}
+
+\section{Trajectory clustering and regime probabilities}
+
+Let $\mathcal H=\{h_1,\ldots,h_m\}$ be selected forecast horizons. For candidate $j$, define the path-feature vector
+\begin{equation}
+  f_j=
+  \left(
+  \log\frac{P_j(T+h)}{P_T},\,
+  Z_j(T+h)-Z_T,\,
+  \log\frac{\sigma_j(T+h)}{\sigma_T}
+  \right)_{h\in\mathcal H}.
+  \label{eq:cluster-features}
+\end{equation}
+The feature columns are standardized by weighted means and variances under $\pi_j$. A deterministic weighted $K$-means partitions the candidate set into clusters $C_1,\ldots,C_K$.
+
+\begin{definition}[Regime probability]
+The model-evidence probability assigned to regime cluster $k$ is
+\begin{equation}
+  p_k=\sum_{j\in C_k}\pi_j.
+  \label{eq:cluster-prob}
+\end{equation}
+The most likely trajectory cluster is the cluster with largest $p_k$.
+\end{definition}
+
+Because the clusters form a partition, $p_k\ge0$ and $\sum_k p_k=1$. A medoid trajectory is the member nearest the weighted cluster center and provides a representative path.
+
+The practical regime name combines terminal direction, volatility change, and Zeta--M\"obius change. The numerical labels are descriptive summaries rather than distinct stochastic laws.
+
+\section{Forecast and risk outputs}
+
+\subsection{Expected return by horizon}
+
+At horizon $h$, candidate $j$ implies simple return
+\begin{equation}
+  R_j(h)=\frac{P_j(T+h)}{P_T}-1.
+  \label{eq:candidate-return}
+\end{equation}
+The model-evidence mean return is
+\begin{equation}
+  \overline R(h)=\sum_j\pi_j R_j(h).
+  \label{eq:expected-return}
+\end{equation}
+The probability of a positive path is
+\begin{equation}
+  p_+(h)=\sum_j\pi_j\mathbf 1\{R_j(h)>0\}.
+  \label{eq:prob-positive}
+\end{equation}
+
+\subsection{Weighted quantiles and expected shortfall}
+
+For $\alpha\in(0,1)$, define the weighted quantile
+\begin{equation}
+  Q_\alpha(h)=\inf\left\{q:
+  \sum_{j:R_j(h)\le q}\pi_j\ge\alpha
+  \right\}.
+  \label{eq:weighted-quantile}
+\end{equation}
+The downside expected shortfall is
+\begin{equation}
+  \operatorname{ES}_\alpha(h)
+  =\frac{\sum_{j:R_j(h)\le Q_\alpha(h)}\pi_jR_j(h)}
+  {\sum_{j:R_j(h)\le Q_\alpha(h)}\pi_j}.
+  \label{eq:expected-shortfall}
+\end{equation}
+These provide direct inputs for risk limits.
+
+\subsection{Expected volatility and sizing}
+
+The all-regime expected annualized volatility is
+\begin{equation}
+  \overline\sigma(h)=\sum_j\pi_j\sigma_j(T+h).
+  \label{eq:expected-vol}
+\end{equation}
+A simple volatility-targeting multiplier is
+\begin{equation}
+  m(h)=\min\left\{m_{\max},\,
+  \frac{\sigma_*}{\overline\sigma(h)}\right\},
+  \label{eq:vol-target}
+\end{equation}
+where $\sigma_*$ is a target annualized volatility. This is a research sizing rule, not a universal optimal portfolio solution.
+
+\subsection{Zeta--M\"obius transition}
+
+At a structural horizon $h_Z$, define
+\begin{align}
+  \Delta_Z(h_Z)&=\overline Z(T+h_Z)-Z_T,
+  \label{eq:zm-change}\\
+  S_Z(h_Z)&=\frac{|\Delta_Z(h_Z)|}{s_Z},
+  \label{eq:zm-strength}\\
+  p_Z^+(h_Z)&=\sum_j\pi_j\mathbf 1\{Z_j(T+h_Z)>0\},\\
+  p_Z^{\uparrow}(h_Z)&=\sum_j\pi_j\mathbf 1\{Z_j(T+h_Z)>Z_T\}.
+  \label{eq:zm-probs}
+\end{align}
+A zero crossing of the expected Zeta--M\"obius path indicates reversal of the signed arithmetic lag balance. It should not be interpreted as a universal price-direction signal without empirical mapping.
+
+\section{Trajectory disagreement and forecast confidence}
+
+Let $p_1,\ldots,p_K$ be the cluster probabilities. The normalized regime entropy is
+\begin{equation}
+  H_C=
+  -\frac{\sum_{k=1}^{K}p_k\log p_k}{\log K},
+  \label{eq:cluster-entropy}
+\end{equation}
+with $H_C\in[0,1]$. Let $s_R$ be the weighted standard deviation of terminal returns and define
+\begin{equation}
+  D_R=1-e^{-s_R/c_R},
+  \label{eq:return-dispersion}
+\end{equation}
+where $c_R$ is a chosen scale. Directional ambiguity at a short horizon is measured by normalized binary entropy
+\begin{equation}
+  H_2(p)=-\frac{p\log p+(1-p)\log(1-p)}{\log2},
+  \label{eq:binary-entropy}
+\end{equation}
+with $p=p_+(h_0)$. Candidate concentration can be measured by
+\begin{equation}
+  C_N=1-\min\left\{1,\frac{N_{\mathrm{eff}}}{N_*}\right\}.
+  \label{eq:eff-count-component}
+\end{equation}
+The implementation combines these into a disagreement score
+\begin{equation}
+  \mathcal D=100\left(
+  0.40H_C+0.30D_R+0.20H_2(p)+0.10C_N
+  \right),
+  \label{eq:disagreement}
+\end{equation}
+clipped to $[0,100]$. Lower disagreement corresponds to higher forecast confidence.
+
+\section{Coherent pathwise state bands}
+
+Pointwise quantiles can create visual artifacts. If the subset of paths defining a shortest interval is recomputed independently at each horizon, the lower and upper ribbons may jump even though every underlying trajectory is continuous. To prevent this, the engine selects one fixed subset $\mathcal C$ of complete trajectories inside the dominant regime, carrying approximately a chosen mass such as $68\%$, and uses that same subset at every horizon.
+
+For a state coordinate $Y_j(h)$, define
+\begin{equation}
+  L(h)=\min_{j\in\mathcal C}Y_j(h),
+  \qquad
+  U(h)=\max_{j\in\mathcal C}Y_j(h).
+  \label{eq:coherent-envelope}
+\end{equation}
+
+\begin{theorem}[Continuity of a coherent finite trajectory tube]
+If every $Y_j:[0,H]\to\R$ is continuous and $\mathcal C$ is a fixed finite index set, then the envelope functions $L$ and $U$ in \eqref{eq:coherent-envelope} are continuous.
+\end{theorem}
+
+\begin{proof}
+The pointwise minimum and maximum of finitely many continuous real-valued functions are continuous. For two functions, $\max(f,g)=(f+g+|f-g|)/2$ and $\min(f,g)=(f+g-|f-g|)/2$ are continuous. Apply this recursively to finitely many paths.
+\end{proof}
+
+Therefore, an unexplained vertical jump in a ribbon built from a fixed set of continuous RDE trajectories is not a credible-band effect. A genuine vertical jump should be generated by an explicit regime-switching or jump mechanism.
+
+\section{Historical market-manifold distance}
+
+\subsection{Feature vector}
+
+The engine constructs a local historical feature vector from fifteen components:
+\begin{align*}
+&\text{normalized log-price state},\quad
+\text{normalized Zeta--M\"obius state},\quad
+\text{normalized log-volatility state},\\
+&\text{5-, 20-, and 60-day momentum},\\
+&\text{63- and 252-day drawdown},\\
+&\text{5- and 20-day mean return},\\
+&\text{20-day realized volatility},\\
+&\text{5- and 20-day Zeta--M\"obius change},\\
+&\text{5- and 20-day log-volatility change}.
+\end{align*}
+Features that are not finite at the current date or lack sufficient historical coverage are dropped adaptively, provided a minimum number of usable dimensions remains.
+
+Let $u_t\in\R^d$ denote the retained feature vector. Robustly center and scale historical reference features by componentwise median and MAD:
+\begin{equation}
+  z_t=D^{-1}(u_t-c),
+  \label{eq:manifold-standardize}
+\end{equation}
+where $D=\diag(s_1,\ldots,s_d)$.
+
+Let $\widehat\Sigma$ be the covariance of the robustly standardized historical features and define ridge covariance
+\begin{equation}
+  \widehat\Sigma_\rho
+  =\widehat\Sigma+\rho\bar d I,
+  \qquad
+  \bar d=\frac{1}{d}\operatorname{tr}(\widehat\Sigma),
+  \quad \rho>0.
+  \label{eq:ridge-cov}
+\end{equation}
+
+\begin{proposition}[Positive-definite manifold metric]
+If $\bar d>0$ and $\rho>0$, then $\widehat\Sigma_\rho$ is positive definite even when $\widehat\Sigma$ is singular.
+\end{proposition}
+
+\begin{proof}
+Because $\widehat\Sigma$ is positive semidefinite, for every nonzero $v$,
+\[
+v^\top\widehat\Sigma_\rho v
+=v^\top\widehat\Sigma v+\rho\bar d\|v\|_2^2
+\ge \rho\bar d\|v\|_2^2>0.
+\]
+\end{proof}
+
+Let $\widehat\Sigma_\rho=Q\Lambda Q^\top$ and define whitening map
+\begin{equation}
+  W=Q\Lambda^{-1/2}.
+  \label{eq:whitening}
+\end{equation}
+The whitened Euclidean distance equals a regularized Mahalanobis distance:
+\begin{equation}
+  \| (z-z')W\|_2^2
+  =(z-z')^\top\widehat\Sigma_\rho^{-1}(z-z').
+  \label{eq:mahalanobis}
+\end{equation}
+
+For current point $z_T$, let $d_{(1)}\le\cdots\le d_{(k)}$ be its $k$ nearest historical distances. Define
+\begin{equation}
+  D_T=\frac{1}{k}\sum_{j=1}^{k}d_{(j)}.
+  \label{eq:knn-distance}
+\end{equation}
+Compute the same $k$-NN distance for every historical reference point. The manifold percentile is
+\begin{equation}
+  \rho_T=
+  \frac{1}{M}\sum_{t=1}^{M}\mathbf 1\{D_t\le D_T\}.
+  \label{eq:manifold-percentile}
+\end{equation}
+High $\rho_T$ indicates that the current market feature vector lies farther from historical local neighborhoods than most reference observations. This is an anomaly or regime-change warning, not a guarantee of a future price reversal.
+
+\section{Explicit regime shifts as a hybrid jump-RDE extension}
+
+A visually vertical regime shift should be modeled as a discrete structural event. Let $R_t\in\{1,\ldots,K\}$ be a latent regime process and, between regime jumps, let
+\begin{equation}
+  \dot X(t)+A_{R_t}\bigl(X(t)-\mu_{R_t}\bigr)
+  =G_{R_t}(t).
+  \label{eq:switching-rde}
+\end{equation}
+If a transition $i\to j$ occurs at time $\tau$, allow a state reset
+\begin{equation}
+  X(\tau^+)=X(\tau^-)+J_{ij}.
+  \label{eq:jump-reset}
+\end{equation}
+The forward regime probabilities may evolve according to
+\begin{equation}
+  \bm p_{h+1}=\bm p_h P_h,
+  \label{eq:markov-probs}
+\end{equation}
+where $P_h$ can depend on the current state, the Zeta--M\"obius transition, or other evidence. This connects the continuous RDE state to standard regime-switching ideas \cite{hamilton1989}.
+
+\begin{proposition}[Origin of a vertical state jump]
+Suppose the within-regime RDE trajectories are continuous. Then a discontinuity of size $J_{ij}$ at $\tau$ occurs if and only if the jump-reset rule \eqref{eq:jump-reset} is invoked with $J_{ij}\ne0$. A change in regime probability alone need not make the state path discontinuous.
+\end{proposition}
+
+\begin{proof}
+Continuity holds on each open interval between regime transitions by the ODE solution. At $\tau$, \eqref{eq:jump-reset} gives
+$X(\tau^+)-X(\tau^-)=J_{ij}$. If $J_{ij}=0$, the state remains continuous even if the active coefficients change after $\tau$.
+\end{proof}
+
+This distinction is operationally important: a vertical plot jump should represent a modeled change in state level, not a change in which trajectories happen to define a pointwise band.
+
+\section{What the Zeta--M\"obius state is telling us}
+
+The Zeta--M\"obius state is best interpreted as a \emph{structured memory diagnostic}. The filter asks whether recent observations reinforce or cancel when viewed through a prime-factorization-driven signed lag kernel.
+
+For example,
+\begin{equation}
+Z_t
+\approx X_{t-1}
+-\frac{X_{t-2}}{2^s}
+-\frac{X_{t-3}}{3^s}
+-\frac{X_{t-5}}{5^s}
++\frac{X_{t-6}}{6^s}+\cdots,
+\end{equation}
+while lags $4,8,9,12,\ldots$ vanish because they contain squared prime factors.
+
+Conceptually:
+\begin{itemize}[leftmargin=1.5em]
+  \item large $|Z_t|$ means recent data exhibit a strong signed organization under the arithmetic sieve;
+  \item small $|Z_t|$ means stronger cancellation among the selected lag families;
+  \item a rapid change in $Z_t$ indicates reorganization of lag structure;
+  \item a zero crossing indicates reversal of the signed lag balance;
+  \item price movement without a comparable Zeta--M\"obius transition can be interpreted as a more local shock, while Zeta--M\"obius movement without large contemporaneous price movement can serve as an early structural signal.
+\end{itemize}
+
+The last two statements are hypotheses to be tested empirically, not universal laws. The earlier Zeta--M\"obius market-microstructure work found the construction more naturally suited to instability and volatility-state estimation than to direct return prediction \cite{zavari-zm}.
+
+\section{Daily RDE Regime Probability Engine}
+
+The complete engine can be summarized as the following deterministic workflow.
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item Download and clean adjusted market prices.
+  \item Form log returns, causal Zeta--M\"obius state, and EWMA volatility.
+  \item Robustly normalize $(\log P,Z,\log\sigma)$.
+  \item Build a grid of calibration windows, ridge penalties, and recency-decay values; every window terminates at today.
+  \item For each state coordinate and specification, search $\lambda>0$ and fit the effective Section 5.2 coefficients by recency-weighted ridge.
+  \item Apply the exact endpoint-conditioning identity so every trajectory begins at the current observed state.
+  \item Enforce stability, trend-consistency, and historical state-transition-envelope checks.
+  \item Convert surviving specification scores into model-evidence weights $\pi_j$.
+  \item Cluster complete future trajectories in multi-horizon price/Zeta/volatility feature space.
+  \item Report regime probabilities, horizon returns, downside quantiles, expected shortfall, volatility paths, Zeta transitions, disagreement, and historical-manifold distance.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Primary dashboard outputs and their practical interpretation.}
+\label{tab:dashboard}
+\begin{tabular}{p{0.42\textwidth}p{0.48\textwidth}}
+\toprule
+\textbf{Output} & \textbf{Practical use}\\
+\midrule
+Most likely trajectory cluster & Current regime classification\\
+Cluster probabilities & Scenario likelihoods / model-evidence mass\\
+Expected return by horizon & Directional forecast\\
+Downside quantiles and expected shortfall & Risk limits\\
+Expected volatility path & Position and option sizing input\\
+Zeta--M\"obius transition & Early structural signal\\
+Trajectory disagreement & Forecast confidence\\
+Distance from manifold & Anomaly or regime-change warning\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 10mm,
+  box/.style={draw=deepblue,rounded corners,fill=softgray,align=center,minimum height=9mm,text width=31mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=deepblue}
+]
+\node[box] (price) {Adjusted prices\\$P_t$};
+\node[box,right=of price] (state) {State construction\\$\log P_t,\ Z_t,\ \log\hat\sigma_t$};
+\node[box,right=of state] (rde) {Current-conditioned\\Section 5.2 RDEs};
+\node[box,below=of rde] (weights) {Model-evidence\\weights $\pi_j$};
+\node[box,left=of weights] (clusters) {Trajectory\\regime clusters};
+\node[box,left=of clusters] (dash) {Dashboard\\risk + structure};
+\draw[arr] (price)--(state);
+\draw[arr] (state)--(rde);
+\draw[arr] (rde)--(weights);
+\draw[arr] (weights)--(clusters);
+\draw[arr] (clusters)--(dash);
+\end{tikzpicture}
+\caption{Logical flow of the Zeta--M\"obius RDE Regime Probability Engine.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Interpretive and statistical limitations}
+
+Several distinctions are essential.
+
+\paragraph{Model-evidence probability is not calibrated probability.}
+The scenario weights in \eqref{eq:scenario-weight} rank deterministic specifications by relative fit and plausibility. Calibration against realized future regime frequencies is required before interpreting $p_k$ as a frequentist probability statement.
+
+\paragraph{Geometric central price path is not the full conditional price mean.}
+The RDE mean is fitted to log price. The displayed central path is $\exp(\E[L])$. Since $\exp$ is convex,
+\begin{equation}
+  \exp(\E[L])\le \E[e^L],
+\end{equation}
+with strict inequality when $L$ has nonzero conditional variance. The engine therefore supplies a deterministic geometric central scenario, not a full lognormal pricing distribution.
+
+\paragraph{The Zeta--M\"obius sign is not intrinsically directional.}
+The sign encodes which signed lag family dominates. Any bullish/bearish interpretation must be learned from historical conditional outcomes for the chosen signal and parameters.
+
+\paragraph{Polynomial Wiener forcing is generally nonstationary.}
+The Section 5.2 expectation itself shows that even a stable linear kernel does not guarantee a stationary mean when the forcing is a polynomial of a Wiener level. This is why finite-horizon conditioning, low polynomial degree, and transition-envelope control are important.
+
+\paragraph{Regime shifts require an explicit mechanism.}
+A jump in a visualization is meaningful only if it follows from a jump/reset model, a discrete observation update, or a true discontinuity. A pointwise credible-band algorithm should not be allowed to create artificial structural breaks.
+
+\section{Conclusion}
+
+The Zeta--M\"obius RDE Regime Probability Engine separates market-state construction from market-state evolution. The M\"obius transform supplies a deterministic arithmetic sieve over recent history. The structured-forcing RDE supplies explicit, current-conditioned trajectories without Monte Carlo sampling. A grid of calibration specifications produces deterministic model uncertainty, which is converted into model-evidence weights and clustered into scenario regimes. The resulting outputs map directly to practical decisions: current regime classification, scenario likelihoods, directional forecasts, downside risk limits, volatility-based sizing, structural Zeta--M\"obius transitions, disagreement-based confidence, and historical-manifold anomaly warnings.
+
+The framework's most important mathematical safeguards are also conceptual safeguards: every forecast is anchored exactly at the current observation; strongly extrapolative state paths are penalized against historical transition geometry; coherent uncertainty tubes use a fixed set of complete paths; and genuine regime jumps are reserved for explicit hybrid transition mechanisms. These distinctions keep the dashboard's visual outputs aligned with the mathematics that generates them.
+
+\appendix
+
+\section{Expanded derivation of the Wiener kernel}
+
+Starting from
+\[
+J_q(t;\lambda)=e^{-\lambda t}\int_0^t e^{\lambda u}u^q\dd u,
+\]
+integration by parts gives
+\[
+\int_0^t e^{\lambda u}u^q\dd u
+=\frac{e^{\lambda t}t^q}{\lambda}
+-\frac{q}{\lambda}\int_0^t e^{\lambda u}u^{q-1}\dd u.
+\]
+Multiplying by $e^{-\lambda t}$ yields the recurrence \eqref{eq:J-recursion}. Repeating $q$ times produces
+\begin{align*}
+J_q(t;\lambda)
+&=\frac{t^q}{\lambda}
+-\frac{q t^{q-1}}{\lambda^2}
++\frac{q(q-1)t^{q-2}}{\lambda^3}
+-\cdots\\
+&\quad+(-1)^q\frac{q!}{\lambda^{q+1}}
++(-1)^{q+1}\frac{q!}{\lambda^{q+1}}e^{-\lambda t},
+\end{align*}
+which is exactly \eqref{eq:J-closed}.
+
+Differentiating the integral definition also gives the useful ODE identity
+\begin{equation}
+  \frac{\partial}{\partial t}J_q(t;\lambda)
+  +\lambda J_q(t;\lambda)=t^q,
+  \qquad J_q(0;\lambda)=0.
+  \label{eq:J-ode}
+\end{equation}
+This identity is what leads directly to the conditioned derivative formula \eqref{eq:conditioned-derivative}.
+
+\section{Why current conditioning preserves the forcing law}
+
+Write the unconditioned mean as $m=m_p+m_h$, where $m_p$ is any particular solution of \eqref{eq:mean-ode} and $m_h(t)=Ce^{-\lambda t}$ is the homogeneous solution. Conditioning at $T$ merely changes the homogeneous coefficient:
+\begin{align*}
+m^{(T)}(t)
+&=m(t)+e^{-\lambda(t-T)}[x_T-m(T)]\\
+&=m_p(t)+e^{-\lambda t}
+\left(
+C+e^{\lambda T}[x_T-m(T)]
+\right).
+\end{align*}
+Thus the polynomial forcing $g(t)$ is not altered. Only the homogeneous initial-condition component is updated. This is why the correction is exact rather than an ad hoc vertical translation of the whole forecast.
+
+\section{Continuity versus a modeled regime jump}
+
+Suppose $\{Y_j\}_{j\in\mathcal C}$ is the fixed coherent set used for the scenario ribbon. By Theorem 10.1, $L(h)$ and $U(h)$ are continuous if all $Y_j$ are continuous. If the hybrid model introduces a jump $J_{ij}$ at $\tau$ for every trajectory in a subset $\mathcal C_{ij}$, then for those trajectories
+\[
+Y_j(\tau^+)-Y_j(\tau^-)=J_{ij,Y}.
+\]
+The envelope may therefore jump because the underlying trajectories themselves jump. This is the correct mechanism for a visual regime-reset discontinuity.
+
+\section{Default research configuration}
+
+The current research implementation uses values in the neighborhood of those shown in \cref{tab:defaults}. They are engineering defaults, not universal constants.
+
+\begin{table}[h]
+\centering
+\caption{Representative default settings in the current engine.}
+\label{tab:defaults}
+\begin{tabular}{lll}
+\toprule
+Component & Parameter & Default\\
+\midrule
+Zeta--M\"obius & lag depth $N$ & 100\\
+Zeta--M\"obius & exponent $s$ & 1.5\\
+Forecast & horizon & 100 trading days\\
+RDE & polynomial degree & 2\\
+Calibration & window range & 126--756 trading days\\
+Calibration & $\lambda$ grid & 0.15--35 annual units\\
+Regimes & number of clusters & 5\\
+Risk & downside probability & 10\%\\
+State bands & coherent target mass & 68\%\\
+Transition envelope & historical quantile & 97.5\%\\
+Manifold & reference observations & 600\\
+Manifold & nearest neighbors & 10\\
+Manifold & covariance ridge & 0.10\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{apostol}
+T. M. Apostol,
+\emph{Introduction to Analytic Number Theory},
+Springer, 1976.
+
+\bibitem{davenport}
+H. Davenport,
+\emph{Multiplicative Number Theory}, 3rd ed.,
+Springer, 2000.
+
+\bibitem{vaidyanathan}
+P. P. Vaidyanathan,
+``Srinivasa Ramanujan and signal-processing problems,''
+\emph{Philosophical Transactions of the Royal Society A}, 2020.
+
+\bibitem{soong}
+T. T. Soong,
+\emph{Random Differential Equations in Science and Engineering},
+Academic Press, 1973.
+
+\bibitem{arnold}
+L. Arnold,
+\emph{Random Dynamical Systems},
+Springer, 1998.
+
+\bibitem{oksendal}
+B. \O ksendal,
+\emph{Stochastic Differential Equations: An Introduction with Applications},
+Springer, 2003.
+
+\bibitem{riposo-zavari-rde}
+J. Riposo and P. Zavari,
+\emph{Random Differential Equations with Structured Stochastic Forcing},
+SSRN Working Paper No. 6193198, 2026.
+\url{https://doi.org/10.2139/ssrn.6193198}.
+
+\bibitem{zavari-zm}
+P. Zavari,
+\emph{Zeta--M\"obius Market Microstructures: A Finance Extension of the Zeta Random-Walk Construction with Benchmarks},
+working paper, 2026.
+
+\bibitem{black-scholes}
+F. Black and M. Scholes,
+``The Pricing of Options and Corporate Liabilities,''
+\emph{Journal of Political Economy}, 81(3), 637--654, 1973.
+
+\bibitem{hamilton1989}
+J. D. Hamilton,
+``A New Approach to the Economic Analysis of Nonstationary Time Series and the Business Cycle,''
+\emph{Econometrica}, 57(2), 357--384, 1989.
+
+\bibitem{macqueen}
+J. MacQueen,
+``Some Methods for Classification and Analysis of Multivariate Observations,''
+in \emph{Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability}, 1967.
+
+\bibitem{huber}
+P. J. Huber and E. M. Ronchetti,
+\emph{Robust Statistics}, 2nd ed.,
+Wiley, 2009.
+
+\end{thebibliography}
+
+\end{document}

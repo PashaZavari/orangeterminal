@@ -1,0 +1,71 @@
+{
+  "orange_score": {
+    "orange_score": 20.19236,
+    "label": "Weak",
+    "specification_version": "1.0.0",
+    "components": {
+      "direction": 5.758352,
+      "downside_resilience": 27.09766,
+      "volatility_health": 26.27913,
+      "zeta_mobius_structure": 50.109961,
+      "forecast_confidence": 36.967909,
+      "manifold_normality": 0.666667
+    },
+    "raw_health_score": 24.067656,
+    "confidence_multiplier": 0.590291,
+    "manifold_penalty": 14.5,
+    "metadata": {
+      "zm_forward_correlation": -0.005195137375194479,
+      "zm_orientation": -1.0,
+      "zm_orientation_strength": 0.017317124583981595,
+      "probability_oriented_positive": 1.0,
+      "dominant_regime": "Regime 1 \u2014 Severe downside \u00b7 stable volatility \u00b7 ZM improving",
+      "dominant_regime_probability": 0.535235825536296,
+      "manifold_percentile": 0.9933333333333333,
+      "disagreement_score": 63.032090907768016,
+      "current_price_trend_annualized_log_slope": -0.4512612725977577
+    }
+  },
+  "engine": {
+    "current_price": 38.20981075261709,
+    "current_trend": -0.4512612725977577,
+    "dominant_regime": "Regime 1 \u2014 Severe downside \u00b7 stable volatility \u00b7 ZM improving",
+    "dominant_regime_probability": 0.535235825536296,
+    "forecast_confidence": "Low",
+    "disagreement_score": 63.032090907768016,
+    "zeta_transition": {
+      "horizon": 20,
+      "current": -0.018294577923631112,
+      "expected_future": -0.002591911580946242,
+      "change": 0.01570266634268487,
+      "standardized_strength": 1.2451786239564626,
+      "probability_positive": 0.0,
+      "probability_improving": 1.0,
+      "crossing_horizon": null,
+      "label": "Negative but improving"
+    },
+    "manifold": {
+      "distance": 3.8331825441644076,
+      "percentile": 0.9933333333333333,
+      "status": "Outside historical manifold",
+      "warning": "Regime-change or anomaly warning",
+      "nearest_date": "2025-06-26",
+      "feature_count": 15
+    },
+    "risk_controls": {
+      "horizon": 20,
+      "target_annualized_volatility": 0.15,
+      "expected_annualized_volatility": 0.21835247721946588,
+      "expected_move": 0.06151384171751435,
+      "directional_conviction": 1.0,
+      "confidence_factor": 0.3696790909223199,
+      "gross_position_multiplier": 0.2539557340703461,
+      "signed_position_multiplier": -0.2539557340703461,
+      "downside_q10": -0.11429016188468943,
+      "expected_shortfall_10": -0.11484493828154294,
+      "option_posture": "Put-biased or protective put-spread posture",
+      "zeta_signal": "Negative but improving"
+    }
+  },
+  "note": "Reproducible synthetic declining-market example; not live market data."
+}

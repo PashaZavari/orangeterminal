@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: "Orange Score"
+message: "If you use Orange Score in research, please cite this repository and the accompanying methodology paper."
+type: software
+authors:
+  - family-names: "Zavari"
+    given-names: "Pasha"
+version: 0.1.0
+date-released: 2026-08-12
+url: "https://github.com/YOUR_GITHUB_USERNAME/orange-score"
+license: MIT
