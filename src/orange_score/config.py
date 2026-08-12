@@ -49,8 +49,8 @@ class EngineConfig:
     strong_trend_threshold: float = 0.05
     trend_mismatch_weight: float = 0.35
     direction_tolerance: float = 0.0025
-    require_initial_trend_consistency: bool = True
-    require_terminal_trend_consistency: bool = True
+    require_initial_trend_consistency: bool = False
+    require_terminal_trend_consistency: bool = False
 
     # Stability
     max_standardized_state: float = 9.0
